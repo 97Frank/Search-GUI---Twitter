@@ -25,21 +25,21 @@ document.addEventListener('DOMContentLoaded', function () {
     const queryStringElement = document.getElementById('query-string');
     const runSearchButton = document.getElementById('run-search');
     const saveSearchButton = document.getElementById('save-search');
-    const loadSearchesButton = document.getElementById('load-searches');
-
-    const savedSearchesModal = document.getElementById('saved-searches-modal');
-    const closeModalButton = document.querySelector('.close-modal');
     const savedSearchesList = document.getElementById('saved-searches-list');
+    const savedSearchesEmpty = document.getElementById('saved-searches-empty');
     const savedSearchItemTemplate = document.getElementById('saved-search-item-template');
+    const clearSavedSearchesButton = document.getElementById('clear-saved-searches');
 
     const dateError = document.getElementById('date-error');
     const hashtagsError = document.getElementById('hashtags-error');
 
-    const sanitizeInput = (str) => str.replace(/[^a-zA-Z0-9_@#:\-.,\s]/g, '');
+    const sanitizeTerm = (str) => str.replace(/[^a-zA-Z0-9_@#:\-.,]/g, '');
+    const sanitizePhrase = (str) => str.replace(/[^a-zA-Z0-9_@#:\-.,\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const splitTerms = (value) => value.trim().split(/\s+/).filter(Boolean);
 
     const validateHashtags = (value) => {
         if (value.trim() === '') return true;
-        return value.split(/\s+/).every(tag => /^#?\w+$/.test(tag));
+        return splitTerms(value).every(tag => /^#?\w+$/.test(tag));
     };
 
 
@@ -53,21 +53,83 @@ document.addEventListener('DOMContentLoaded', function () {
     const updateQuery = () => {
         let queryParts = [];
 
-        if (allWordsInput.value.trim() !== '') queryParts.push(sanitizeInput(allWordsInput.value.trim()));
-        if (exactPhraseInput.value.trim() !== '') queryParts.push(`"${sanitizeInput(exactPhraseInput.value.trim())}"`);
-        if (anyWordsInput.value.trim() !== '') queryParts.push(`(${sanitizeInput(anyWordsInput.value.trim().split(/\s+/).join(' OR '))})`);
-        if (noneWordsInput.value.trim() !== '') queryParts.push(noneWordsInput.value.trim().split(/\s+/).map(w => `-${sanitizeInput(w)}`).join(' '));
+        if (allWordsInput.value.trim() !== '') {
+            const sanitized = sanitizePhrase(allWordsInput.value);
+            if (sanitized) {
+                queryParts.push(sanitized);
+            }
+        }
+
+        if (exactPhraseInput.value.trim() !== '') {
+            const sanitized = sanitizePhrase(exactPhraseInput.value);
+            if (sanitized) {
+                queryParts.push(`"${sanitized}"`);
+            }
+        }
+
+        if (anyWordsInput.value.trim() !== '') {
+            const terms = splitTerms(anyWordsInput.value)
+                .map(word => sanitizeTerm(word))
+                .filter(Boolean)
+                .map(term => `"${term}"`);
+            if (terms.length) {
+                queryParts.push(`(${terms.join(' OR ')})`);
+            }
+        }
+
+        if (noneWordsInput.value.trim() !== '') {
+            const exclusions = splitTerms(noneWordsInput.value)
+                .map(word => sanitizeTerm(word))
+                .filter(Boolean)
+                .map(term => `-${term}`);
+            if (exclusions.length) {
+                queryParts.push(exclusions.join(' '));
+            }
+        }
 
         if (hashtagsInput.value.trim() !== '' && validateHashtags(hashtagsInput.value.trim())) {
-            queryParts.push(hashtagsInput.value.trim().split(/\s+/).map(tag => tag.startsWith('#') ? tag : `#${tag}`).join(' '));
+            const tags = splitTerms(hashtagsInput.value).map(tag => {
+                const normalized = tag.startsWith('#') ? tag.slice(1) : tag;
+                const cleanTag = sanitizeTerm(normalized);
+                return cleanTag ? `#${cleanTag}` : null;
+            }).filter(Boolean);
+            if (tags.length) {
+                queryParts.push(tags.join(' '));
+            }
             hashtagsError.textContent = '';
         } else if (hashtagsInput.value.trim() !== '') {
             hashtagsError.textContent = 'Invalid hashtag format';
         }
 
-        if (fromAccountsInput.value.trim() !== '') queryParts.push(`(${fromAccountsInput.value.trim().split(/\s+/).map(u => `from:${sanitizeInput(u.replace('@', ''))}`).join(' OR ')})`);
-        if (toAccountsInput.value.trim() !== '') queryParts.push(`(${toAccountsInput.value.trim().split(/\s+/).map(u => `to:${sanitizeInput(u.replace('@', ''))}`).join(' OR ')})`);
-        if (mentionAccountsInput.value.trim() !== '') queryParts.push(`(${mentionAccountsInput.value.trim().split(/\s+/).map(u => `@${sanitizeInput(u.replace('@', ''))}`).join(' OR ')})`);
+        if (fromAccountsInput.value.trim() !== '') {
+            const accounts = splitTerms(fromAccountsInput.value)
+                .map(u => sanitizeTerm(u.replace('@', '')))
+                .filter(Boolean)
+                .map(account => `from:${account}`);
+            if (accounts.length) {
+                queryParts.push(`(${accounts.join(' OR ')})`);
+            }
+        }
+
+        if (toAccountsInput.value.trim() !== '') {
+            const accounts = splitTerms(toAccountsInput.value)
+                .map(u => sanitizeTerm(u.replace('@', '')))
+                .filter(Boolean)
+                .map(account => `to:${account}`);
+            if (accounts.length) {
+                queryParts.push(`(${accounts.join(' OR ')})`);
+            }
+        }
+
+        if (mentionAccountsInput.value.trim() !== '') {
+            const accounts = splitTerms(mentionAccountsInput.value)
+                .map(u => sanitizeTerm(u.replace('@', '')))
+                .filter(Boolean)
+                .map(account => `@${account}`);
+            if (accounts.length) {
+                queryParts.push(`(${accounts.join(' OR ')})`);
+            }
+        }
 
         if (sinceDateInput.value !== '') queryParts.push(`since:${sinceDateInput.value}`);
         if (untilDateInput.value !== '') queryParts.push(`until:${untilDateInput.value}`);
@@ -84,17 +146,106 @@ document.addEventListener('DOMContentLoaded', function () {
         if (excludeRepliesCheckbox.checked) queryParts.push('-filter:replies');
         if (excludeRetweetsCheckbox.checked) queryParts.push('-filter:retweets');
 
-        if (minRetweetsInput.value && parseInt(minRetweetsInput.value) > 0) queryParts.push(`min_retweets:${minRetweetsInput.value}`);
-        if (minLikesInput.value && parseInt(minLikesInput.value) > 0) queryParts.push(`min_faves:${minLikesInput.value}`);
-        if (minRepliesInput.value && parseInt(minRepliesInput.value) > 0) queryParts.push(`min_replies:${minRepliesInput.value}`);
+        if (minRetweetsInput.value && parseInt(minRetweetsInput.value, 10) > 0) {
+            queryParts.push(`min_retweets:${minRetweetsInput.value}`);
+        }
+        if (minLikesInput.value && parseInt(minLikesInput.value, 10) > 0) {
+            queryParts.push(`min_faves:${minLikesInput.value}`);
+        }
+        if (minRepliesInput.value && parseInt(minRepliesInput.value, 10) > 0) {
+            queryParts.push(`min_replies:${minRepliesInput.value}`);
+        }
 
         queryStringElement.textContent = queryParts.join(' ');
     };
 
+    const getSavedSearches = () => JSON.parse(localStorage.getItem('savedSearches')) || {};
+    const setSavedSearches = (searches) => localStorage.setItem('savedSearches', JSON.stringify(searches));
+
+    const renderSavedSearches = () => {
+        const savedSearches = getSavedSearches();
+        const entries = Object.entries(savedSearches).sort((a, b) => parseInt(b[0], 10) - parseInt(a[0], 10));
+
+        savedSearchesList.innerHTML = '';
+
+        if (entries.length === 0) {
+            savedSearchesEmpty.style.display = 'block';
+            clearSavedSearchesButton.disabled = true;
+            return;
+        }
+
+        savedSearchesEmpty.style.display = 'none';
+        clearSavedSearchesButton.disabled = false;
+
+        const fragment = document.createDocumentFragment();
+
+        entries.forEach(([id, { name, params }]) => {
+            const listItem = savedSearchItemTemplate
+                ? savedSearchItemTemplate.content.firstElementChild.cloneNode(true)
+                : document.createElement('li');
+
+            const nameButton = listItem.querySelector('.saved-search-name') || document.createElement('button');
+            const deleteButton = listItem.querySelector('.delete-saved-search') || document.createElement('button');
+
+            nameButton.type = 'button';
+            nameButton.classList.add('saved-search-name');
+            nameButton.textContent = name;
+
+            deleteButton.type = 'button';
+            deleteButton.classList.add('delete-saved-search');
+            deleteButton.setAttribute('aria-label', 'Delete saved search');
+            deleteButton.textContent = '×';
+
+            if (!listItem.classList.contains('saved-search-item')) {
+                listItem.classList.add('saved-search-item');
+                listItem.appendChild(nameButton);
+                listItem.appendChild(deleteButton);
+            }
+
+            const handleLoad = () => {
+                loadSearchParameters(params);
+                nameButton.focus();
+            };
+
+            nameButton.addEventListener('click', (event) => {
+                event.stopPropagation();
+                handleLoad();
+            });
+
+            listItem.addEventListener('click', (event) => {
+                if (event.target === deleteButton || event.target.closest('.delete-saved-search')) {
+                    return;
+                }
+                handleLoad();
+            });
+
+            deleteButton.addEventListener('click', (event) => {
+                event.stopPropagation();
+                const shouldDelete = confirm(`Delete "${name}"?`);
+                if (!shouldDelete) return;
+
+                const updatedSearches = getSavedSearches();
+                delete updatedSearches[id];
+                setSavedSearches(updatedSearches);
+                renderSavedSearches();
+            });
+
+            fragment.appendChild(listItem);
+        });
+
+        savedSearchesList.appendChild(fragment);
+    };
+
     const saveCurrentSearch = () => {
         const queryString = queryStringElement.textContent.trim();
+        if (!queryString) {
+            alert('Add at least one filter or keyword before saving your search.');
+            return;
+        }
+
         const queryId = Date.now().toString();
-        const queryName = prompt('Enter a name for your search:', queryString.substring(0, 50)) || `Search-${queryId}`;
+        const defaultName = queryString.substring(0, 50) || `Search-${queryId}`;
+        const queryName = prompt('Enter a name for your search:', defaultName)?.trim() || defaultName;
 
         const searchParameters = {
             id: queryId,
@@ -124,98 +275,36 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         };
 
-        let savedSearches = JSON.parse(localStorage.getItem('savedSearches')) || {};
+        const savedSearches = getSavedSearches();
         savedSearches[queryId] = { name: queryName, params: searchParameters };
-        localStorage.setItem('savedSearches', JSON.stringify(savedSearches));
+        setSavedSearches(savedSearches);
         alert(`Search "${queryName}" saved successfully!`);
-    };
-
-    const loadSavedSearches = () => {
-        let savedSearches = JSON.parse(localStorage.getItem('savedSearches')) || {};
-        savedSearchesList.innerHTML = '';
-
-        if (Object.keys(savedSearches).length === 0) {
-            savedSearchesList.innerHTML = '<li>No saved searches.</li>';
-            return;
-        }
-
-        Object.keys(savedSearches).forEach((id) => {
-            const templateContent = savedSearchItemTemplate
-                ? savedSearchItemTemplate.content.cloneNode(true)
-                : null;
-
-            const listItem = templateContent
-                ? templateContent.querySelector('.saved-search-item')
-                : document.createElement('li');
-
-            const nameElement = templateContent
-                ? templateContent.querySelector('.saved-search-name')
-                : document.createElement('span');
-
-            const deleteButton = templateContent
-                ? templateContent.querySelector('.delete-saved-search')
-                : document.createElement('button');
-
-            nameElement.textContent = savedSearches[id].name;
-
-            if (!templateContent) {
-                nameElement.classList.add('saved-search-name');
-                deleteButton.type = 'button';
-                deleteButton.classList.add('delete-saved-search');
-                deleteButton.setAttribute('aria-label', 'Delete saved search');
-                deleteButton.textContent = '×';
-
-                listItem.classList.add('saved-search-item');
-                listItem.appendChild(nameElement);
-                listItem.appendChild(deleteButton);
-            }
-
-            listItem.addEventListener('click', () => {
-                loadSearchParameters(savedSearches[id].params);
-                savedSearchesModal.style.display = 'none';
-            });
-
-            deleteButton.addEventListener('click', (event) => {
-                event.stopPropagation();
-                const shouldDelete = confirm(`Delete "${savedSearches[id].name}"?`);
-                if (!shouldDelete) return;
-
-                delete savedSearches[id];
-                localStorage.setItem('savedSearches', JSON.stringify(savedSearches));
-                loadSavedSearches();
-            });
-
-            if (templateContent) {
-                savedSearchesList.appendChild(templateContent);
-            } else {
-                savedSearchesList.appendChild(listItem);
-            }
-        });
+        renderSavedSearches();
     };
 
     const loadSearchParameters = (params) => {
-        allWordsInput.value = params.allWords;
-        exactPhraseInput.value = params.exactPhrase;
-        anyWordsInput.value = params.anyWords;
-        noneWordsInput.value = params.noneWords;
-        hashtagsInput.value = params.hashtags;
-        fromAccountsInput.value = params.fromAccounts;
-        toAccountsInput.value = params.toAccounts;
-        mentionAccountsInput.value = params.mentionAccounts;
-        sinceDateInput.value = params.sinceDate;
-        untilDateInput.value = params.untilDate;
-        languageSelect.value = params.language;
+        allWordsInput.value = params.allWords || '';
+        exactPhraseInput.value = params.exactPhrase || '';
+        anyWordsInput.value = params.anyWords || '';
+        noneWordsInput.value = params.noneWords || '';
+        hashtagsInput.value = params.hashtags || '';
+        fromAccountsInput.value = params.fromAccounts || '';
+        toAccountsInput.value = params.toAccounts || '';
+        mentionAccountsInput.value = params.mentionAccounts || '';
+        sinceDateInput.value = params.sinceDate || '';
+        untilDateInput.value = params.untilDate || '';
+        languageSelect.value = params.language || '';
 
-        filterLinksCheckbox.checked = params.filters.filterLinks;
-        filterImagesCheckbox.checked = params.filters.filterImages;
-        filterMediaCheckbox.checked = params.filters.filterMedia;
-        filterNativeVideoCheckbox.checked = params.filters.filterNativeVideo;
-        excludeRepliesCheckbox.checked = params.filters.excludeReplies;
-        excludeRetweetsCheckbox.checked = params.filters.excludeRetweets;
+        filterLinksCheckbox.checked = params.filters?.filterLinks || false;
+        filterImagesCheckbox.checked = params.filters?.filterImages || false;
+        filterMediaCheckbox.checked = params.filters?.filterMedia || false;
+        filterNativeVideoCheckbox.checked = params.filters?.filterNativeVideo || false;
+        excludeRepliesCheckbox.checked = params.filters?.excludeReplies || false;
+        excludeRetweetsCheckbox.checked = params.filters?.excludeRetweets || false;
 
-        minRetweetsInput.value = params.engagement.minRetweets;
-        minLikesInput.value = params.engagement.minLikes;
-        minRepliesInput.value = params.engagement.minReplies;
+        minRetweetsInput.value = params.engagement?.minRetweets || '';
+        minLikesInput.value = params.engagement?.minLikes || '';
+        minRepliesInput.value = params.engagement?.minReplies || '';
 
         updateQuery();
     };
@@ -241,18 +330,18 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     saveSearchButton.addEventListener('click', saveCurrentSearch);
-    loadSearchesButton.addEventListener('click', () => {
-        loadSavedSearches();
-        savedSearchesModal.style.display = 'block';
-    });
 
-    closeModalButton.addEventListener('click', () => {
-        savedSearchesModal.style.display = 'none';
-    });
+    clearSavedSearchesButton.addEventListener('click', () => {
+        const savedSearches = getSavedSearches();
+        if (Object.keys(savedSearches).length === 0) return;
 
-    window.addEventListener('click', (event) => {
-        if (event.target === savedSearchesModal) savedSearchesModal.style.display = 'none';
+        const shouldClear = confirm('Clear all saved searches?');
+        if (!shouldClear) return;
+
+        localStorage.removeItem('savedSearches');
+        renderSavedSearches();
     });
 
     updateQuery();
+    renderSavedSearches();
 });
