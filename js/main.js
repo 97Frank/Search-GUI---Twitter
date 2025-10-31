@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const savedSearchesModal = document.getElementById('saved-searches-modal');
     const closeModalButton = document.querySelector('.close-modal');
     const savedSearchesList = document.getElementById('saved-searches-list');
+    const savedSearchItemTemplate = document.getElementById('saved-search-item-template');
 
     const dateError = document.getElementById('date-error');
     const hashtagsError = document.getElementById('hashtags-error');
@@ -138,15 +139,58 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        for (let id in savedSearches) {
-            let li = document.createElement('li');
-            li.textContent = savedSearches[id].name;
-            li.addEventListener('click', () => {
+        Object.keys(savedSearches).forEach((id) => {
+            const templateContent = savedSearchItemTemplate
+                ? savedSearchItemTemplate.content.cloneNode(true)
+                : null;
+
+            const listItem = templateContent
+                ? templateContent.querySelector('.saved-search-item')
+                : document.createElement('li');
+
+            const nameElement = templateContent
+                ? templateContent.querySelector('.saved-search-name')
+                : document.createElement('span');
+
+            const deleteButton = templateContent
+                ? templateContent.querySelector('.delete-saved-search')
+                : document.createElement('button');
+
+            nameElement.textContent = savedSearches[id].name;
+
+            if (!templateContent) {
+                nameElement.classList.add('saved-search-name');
+                deleteButton.type = 'button';
+                deleteButton.classList.add('delete-saved-search');
+                deleteButton.setAttribute('aria-label', 'Delete saved search');
+                deleteButton.textContent = '×';
+
+                listItem.classList.add('saved-search-item');
+                listItem.appendChild(nameElement);
+                listItem.appendChild(deleteButton);
+            }
+
+            listItem.addEventListener('click', () => {
                 loadSearchParameters(savedSearches[id].params);
                 savedSearchesModal.style.display = 'none';
             });
-            savedSearchesList.appendChild(li);
-        }
+
+            deleteButton.addEventListener('click', (event) => {
+                event.stopPropagation();
+                const shouldDelete = confirm(`Delete "${savedSearches[id].name}"?`);
+                if (!shouldDelete) return;
+
+                delete savedSearches[id];
+                localStorage.setItem('savedSearches', JSON.stringify(savedSearches));
+                loadSavedSearches();
+            });
+
+            if (templateContent) {
+                savedSearchesList.appendChild(templateContent);
+            } else {
+                savedSearchesList.appendChild(listItem);
+            }
+        });
     };
 
     const loadSearchParameters = (params) => {

@@ -1,24 +1,49 @@
 body {
-    font-family: Arial, sans-serif;
-    background-color: #f5f8fa;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #192a56, #273c75);
+    color: #0f172a;
     margin: 0;
-    padding: 20px;
+    padding: 40px 20px;
+    min-height: 100vh;
+    position: relative;
+    overflow-x: hidden;
+    line-height: 1.6;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background-image:
+        radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.15) 0, rgba(255, 255, 255, 0.15) 2px, transparent 4px),
+        radial-gradient(circle at 80% 0%, rgba(255, 255, 255, 0.08) 0, rgba(255, 255, 255, 0.08) 3px, transparent 6px);
+    background-size: 40px 40px, 120px 120px;
+    pointer-events: none;
 }
 
 .container {
-    max-width: 700px;
-    margin: auto;
+    max-width: 760px;
+    margin: 0 auto;
+    background: rgba(255, 255, 255, 0.92);
+    border-radius: 16px;
+    padding: 32px;
+    box-shadow: 0 25px 60px rgba(9, 17, 34, 0.35);
+    position: relative;
+    z-index: 1;
+    backdrop-filter: blur(6px);
 }
 
 h1 {
     text-align: center;
     color: #1da1f2;
+    margin-bottom: 10px;
 }
 
 h2 {
-    color: #1da1f2;
-    border-bottom: 1px solid #1da1f2;
-    padding-bottom: 5px;
+    color: #1b4f72;
+    border-bottom: 2px solid rgba(29, 161, 242, 0.2);
+    padding-bottom: 8px;
     margin-top: 30px;
 }
 
@@ -50,44 +75,60 @@ input[type="checkbox"] {
 }
 
 .button-group button {
-    background-color: #1da1f2;
+    background: linear-gradient(135deg, #1da1f2, #0d8ddb);
     color: white;
-    padding: 10px 15px;
+    padding: 12px 18px;
     border: none;
-    border-radius: 5px;
+    border-radius: 8px;
     cursor: pointer;
-    margin-right: 10px;
+    margin-right: 12px;
+    box-shadow: 0 10px 20px rgba(13, 149, 232, 0.35);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
 }
 
-.button-group button:hover {
-    background-color: #0d95e8;
+.button-group button:hover,
+.button-group button:focus {
+    background: linear-gradient(135deg, #1a91da, #0c7cbf);
+    transform: translateY(-1px);
+    box-shadow: 0 12px 24px rgba(12, 124, 191, 0.45);
+    filter: brightness(1.05);
+    outline: none;
 }
 
 .query-preview {
-    background-color: #e8f5fd;
-    padding: 10px;
-    margin-top: 20px;
-    border-radius: 5px;
+    background: linear-gradient(135deg, rgba(29, 161, 242, 0.12), rgba(255, 255, 255, 0.75));
+    padding: 16px;
+    margin-top: 24px;
+    border-radius: 12px;
+    border: 1px solid rgba(29, 161, 242, 0.2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
 #run-search {
-    background-color: #1da1f2;
+    background: linear-gradient(135deg, #1da1f2, #0d8ddb);
     color: white;
-    padding: 10px 15px;
+    padding: 12px 18px;
     border: none;
-    border-radius: 5px;
+    border-radius: 8px;
     cursor: pointer;
+    box-shadow: 0 10px 20px rgba(13, 149, 232, 0.35);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
 }
 
-#run-search:hover {
-    background-color: #0d95e8;
+#run-search:hover,
+#run-search:focus {
+    background: linear-gradient(135deg, #1a91da, #0c7cbf);
+    transform: translateY(-1px);
+    box-shadow: 0 12px 24px rgba(12, 124, 191, 0.45);
+    filter: brightness(1.05);
+    outline: none;
 }
 
 /* Modal Styles */
 .modal {
     display: none; /* Hidden by default */
     position: fixed;
-    z-index: 1; /* Sit on top */
+    z-index: 10; /* Sit on top */
     left: 0;
     top: 0;
     width: 100%;
@@ -97,13 +138,15 @@ input[type="checkbox"] {
 }
 
 .modal-content {
-    background-color: #fefefe;
+    background: rgba(255, 255, 255, 0.96);
     margin: 10% auto; /* 10% from the top and centered */
-    padding: 20px;
-    border: 1px solid #888;
+    padding: 28px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
     width: 80%; /* Could be more or less, depending on screen size */
     max-width: 600px;
     position: relative;
+    border-radius: 16px;
+    box-shadow: 0 20px 45px rgba(9, 17, 34, 0.35);
 }
 
 .close-modal {
@@ -130,19 +173,50 @@ input[type="checkbox"] {
 }
 
 #saved-searches-list li {
-    padding: 10px;
-    border-bottom: 1px solid #ddd;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: background-color 0.15s ease;
 }
 
 #saved-searches-list li:hover {
-    background-color: #f1f1f1;
+    background-color: rgba(29, 161, 242, 0.08);
+}
+
+.saved-search-name {
+    flex: 1;
+}
+
+.delete-saved-search {
+    background: rgba(255, 77, 79, 0.12);
+    border: none;
+    color: #c53030;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 6px 10px;
+    line-height: 1;
+    border-radius: 6px;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.delete-saved-search:hover,
+.delete-saved-search:focus {
+    background-color: rgba(255, 77, 79, 0.25);
+    transform: translateY(-1px);
+    outline: none;
 }
 
 /* Responsive Design */
 @media (max-width: 600px) {
+    body {
+        padding: 24px 12px;
+    }
+
     .container {
-        padding: 10px;
+        padding: 24px;
     }
 
     .button-group button {
@@ -159,6 +233,7 @@ input[type="checkbox"] {
     .modal-content {
         width: 95%;
         margin-top: 20%;
+        padding: 24px;
     }
 }
 
